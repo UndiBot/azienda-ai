@@ -1,0 +1,93 @@
+// AI Company Management System - Prisma Schema
+// Clean Architecture: Domain Layer
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENTITIES (SQLite non supporta enum, uso String)
+// ============================================
+
+// Agente - Sub-agente che lavora ai task
+model Agente {
+  id          String     @id @default(uuid())
+  nome        String
+  ruolo       String     // 'dev' | 'ricercatore' | 'scrittore' | 'design' | 'pm' | 'generico'
+  personalita String
+  skills      String     // JSON array stored as string
+  stato       String     @default("offline") // 'online' | 'offline' | 'busy' | 'idle'
+  taskCorrente String?
+
+  // Metrics
+  taskCompletati Int      @default(0)
+  errori        Int      @default(0)
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Relations
+  progetti     ProgettoAgente[]
+  assegnato    Task[]    @relation("AgenteTasks")
+}
+
+// Progetto - Contenitore di task
+model Progetto {
+  id          String        @id @default(uuid())
+  nome        String
+  descrizione String
+  stato       String        @default("attivo") // 'attivo' | 'pausato' | 'completato'
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  agenti      ProgettoAgente[]
+  task        Task[]
+}
+
+// Relazione many-to-many tra Progetto e Agente
+model ProgettoAgente {
+  progettoId String
+  agenteId   String
+
+  progetto   Progetto @relation(fields: [progettoId], references: [id])
+  agente     Agente   @relation(fields: [agenteId], references: [id])
+
+  @@id([progettoId, agenteId])
+}
+
+// Task - Unità di lavoro
+model Task {
+  id          String        @id @default(uuid())
+  titolo      String
+  descrizione String
+  stato       String        @default("todo") // 'todo' | 'in_progress' | 'review' | 'done'
+  priorita    String        @default("media") // 'bassa' | 'media' | 'alta' | 'critica'
+
+  tags        String        // JSON array stored as string
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  progettoId  String
+  progetto    Progetto      @relation(fields: [progettoId], references: [id])
+
+  assegnatoId String?
+  assegnato   Agente?       @relation("AgenteTasks", fields: [assegnatoId], references: [id])
+}
+
+// Company - Stato globale dell'azienda
+model Company {
+  id        String   @id @default(uuid())
+  nome      String
+  isOnline  Boolean  @default(false)
+
+  updatedAt DateTime @updatedAt
+}
